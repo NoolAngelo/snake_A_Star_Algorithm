@@ -4,11 +4,11 @@ An intelligent implementation of the A\* pathfinding algorithm in a Snake game, 
 
 ![Snake A* Performance Analysis](Snake%20A*Algorithm-performance-analysis.png)
 
-## 🎯 Project Overview
+## Project Overview
 
 This research focuses on the design and implementation of the A\* algorithm in a Snake game, where the algorithm serves as the fundamental heuristic for autonomous navigation. The snake can intelligently navigate in four directions while avoiding obstacles and optimizing its path to food targets.
 
-## 📊 Performance Analysis
+## Performance Analysis
 
 Our comprehensive testing across 20 trials reveals impressive performance characteristics:
 
@@ -27,14 +27,14 @@ Improvement Rate: 11/19 (57.9%)
 ==================================================
 ```
 
-### Key Performance Metrics
+### Performance Metrics
 
 - **Average Score**: 53.15 points per game
 - **Success Rate**: 57.9% improvement over successive trials
 - **Peak Performance**: Achieved 92 points in optimal conditions
 - **Consistency**: Moderate variability (CV: 33.4%) indicating room for optimization
 
-## 🚀 Features
+## Features
 
 - **Autonomous Navigation**: Implements A\* pathfinding for intelligent movement
 - **Manual Control Mode**: Traditional WASD-controlled Snake game for comparison
@@ -43,9 +43,9 @@ Improvement Rate: 11/19 (57.9%)
 - **Performance Analytics**: Comprehensive statistical analysis tools
 - **Multiple Analysis Scripts**: Various visualization and comparison tools
 
-## 🏃‍♂️ Quick Start
+##  Quick Start
 
-> 📋 **Detailed Setup Guide**: See [INSTALLATION.md](INSTALLATION.md) for complete installation and usage instructions.
+> **Detailed Setup Guide**: See [INSTALLATION.md](INSTALLATION.md) for complete installation and usage instructions.
 
 ### Prerequisites
 
@@ -95,7 +95,7 @@ python3 performance_comparison.py
     └── Trip_plot_scores_trials.jpg  # Trip plot visualization
 ```
 
-## 🧠 Algorithm Details
+## Algorithm Details
 
 ### A\* Implementation Features
 
@@ -111,14 +111,14 @@ python3 performance_comparison.py
 - **Movement**: 4-directional navigation (up, down, left, right)
 - **Scoring**: Points awarded for food consumption
 
-## 📈 Research Insights
+## Research Insights
 
 1. **Learning Behavior**: The algorithm shows a 57.9% improvement rate across trials
 2. **Performance Variability**: Moderate consistency suggests potential for algorithmic refinement
 3. **Peak Performance**: Capable of achieving high scores (92 points) under optimal conditions
 4. **Scalability**: Efficient pathfinding suitable for real-time gameplay
 
-## 🔬 Analysis Tools
+## Analysis Tools
 
 This project includes sophisticated analysis capabilities:
 
@@ -127,7 +127,7 @@ This project includes sophisticated analysis capabilities:
 - **Consistency Metrics**: Improvement rates and volatility measures
 - **Visualization Suite**: Multi-panel dashboards and comparison tools
 
-## 📚 Documentation
+## Documentation
 
 For detailed implementation notes and research findings, see:
 
@@ -135,7 +135,7 @@ For detailed implementation notes and research findings, see:
 - [Research Paper 2](Zhang_2021_J._Phys._Conf._Ser._1848_012013.pdf)
 - [Algorithm Flowchart](snake%20python%20flowchart.png)
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Areas for enhancement:
 
@@ -144,7 +144,7 @@ Contributions are welcome! Areas for enhancement:
 - Enhanced obstacle generation
 - Performance optimization
 
-## 📊 Trial Results
+## Trial Results
 
 View comprehensive trial documentation in the [Trials pics](Trials%20pics/) directory, including:
 

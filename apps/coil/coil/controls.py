@@ -29,6 +29,8 @@ class Controls:
         self.run = Run(settings)
         self.ready = settings.mode == "manual"
         self.paused = self.ready
+        self.inspecting = False
+        self.preview = 0
         self.fraction = 0.0
         self._smooth = False
 
@@ -50,7 +52,9 @@ class Controls:
 
     @property
     def active(self) -> bool:
-        return self.seed_input is None and not (self.help or self.paused or self.ended)
+        return self.seed_input is None and not (
+            self.help or self.inspecting or self.paused or self.ended
+        )
 
     @property
     def blend(self) -> float:
@@ -62,6 +66,14 @@ class Controls:
     def pause(self) -> None:
         self.paused = True
         self.ready = self._smooth = False
+
+    def seek(self, step: int) -> None:
+        """Fast-forward a fresh run to a paused decision or the end of the game."""
+        self.pause()
+        self.fraction = 0.0
+        self.preview = 0
+        while self.run.state.steps < step and not self.ended:
+            self._step()
 
     def edit_seed(self, key: str) -> None:
         """A seed edit is transactional. Cancelling resumes the same run."""
@@ -90,7 +102,17 @@ class Controls:
             self._smooth = False
         elif self.help:
             return
+        elif name == "inspect" and self.mode != "manual":
+            # Inspection holds the clock without changing the user's pause state.
+            self.inspecting = not self.inspecting
+            self.preview = 0
+            self._smooth = False
+        elif self.inspecting and name in ("previous", "next"):
+            index = self.preview + (1 if name == "next" else -1)
+            self.preview = max(0, min(index, len(self.run.plan.path) - 1))
         elif name == "seed":
+            self.inspecting = False
+            self.preview = 0
             self.seed_input = ""
             self._smooth = False
         elif name in MODES and name != self.mode:
@@ -101,12 +123,15 @@ class Controls:
             seed = (self.run.settings.seed + randbelow(999_999) + 1) % 1_000_000
             self._start(replace(self.run.settings, seed=seed))
         elif name == "play":
-            if self.paused:
-                self.paused = self.ready = False
+            if self.paused or self.inspecting:
+                self.paused = self.ready = self.inspecting = False
+                self.preview = 0
             else:
                 self.pause()
         elif name == "step" and not self.ended:
-            self.pause()
+            if not self.inspecting:
+                self.pause()
+            self.preview = 0
             self._step()
         elif name == "route" and self.mode != "manual":
             self.route = not self.route

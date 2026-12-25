@@ -77,6 +77,15 @@ class Run:
         dx, dy = self._turns[0] if self._turns else self._heading
         return Plan((self.state.body[0] + dy * self.board.cols + dx,), "manual", 0)
 
+    def project(self, moves: int) -> tuple[int, ...]:
+        """Preview a pilot's body without running the planner or consuming a new apple."""
+        if not self.pilot or not 1 <= moves <= len(self.plan.path):
+            raise ValueError("Choose a move in the current pilot route")
+        # A preview never extends past a meal. Only the final step can grow.
+        path = self.plan.path[:moves]
+        length = len(self.state.body) + int(path[-1] == self.state.food)
+        return (path[::-1] + self.state.body)[:length]
+
     def step(self) -> State:
         if self.state.status == "running":
             self.previous = self.state

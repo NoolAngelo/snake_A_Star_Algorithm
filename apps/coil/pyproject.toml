@@ -1,3 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coil-snake"
+version = "0.1.0"
+description = "Snake with A* pathfinding, a Hamiltonian cycle pilot and manual controls"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.readme]
+content-type = "text/markdown"
+text = """
+Run `coil` to open the game. Press **1** for A*, **2** for Circuit, **3** for manual play
+or **H** for help.
+
+Use `coil --headless --seed 42 --steps 10000` to run a simulation and print its result as JSON.
+"""
+
+[project.scripts]
+coil = "coil.__main__:main"
+
+[tool.setuptools]
+packages = ["coil"]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.package-data]
+coil = ["fonts/*.ttf", "fonts/*-OFL.txt"]
+
 [tool.ruff]
 target-version = "py310"
 line-length = 100

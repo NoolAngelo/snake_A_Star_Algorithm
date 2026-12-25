@@ -14,6 +14,7 @@ class Plan:
     path: tuple[int, ...]
     strategy: str
     expanded: int
+    reason: str = ""
 
 
 def _astar(
@@ -117,7 +118,7 @@ class Planner:
         if not followed:
             self._visits.clear()
         if followed and len(path) > 1:
-            self._plan = Plan(path[1:], "food", self._plan.expanded)
+            self._plan = Plan(path[1:], "food", self._plan.expanded, self._plan.reason)
         else:
             self._plan = self._choose(board, state)
         self._board = board
@@ -145,11 +146,16 @@ class Planner:
             # Only the final step grows. Include each new segment exactly once.
             after = (tuple(reversed(route)) + body)[: len(body) + 1]
             if len(after) == board.capacity:
-                return Plan(route, "food", expanded)
+                return Plan(route, "food", expanded, "This apple fills the last free cell.")
             escape, area = _room(board, after)
             expanded += area
             if escape:
-                return Plan(route, "food", expanded)
+                reason = (
+                    "A different approach to the apple leaves a route back to the tail."
+                    if avoid_from is not None
+                    else "After this meal the head can still reach the tail."
+                )
+                return Plan(route, "food", expanded, reason)
             if area > best_room:
                 best_room, risky_route = area, route
             avoid_from = route[-2] if len(route) > 1 else body[0]
@@ -157,7 +163,12 @@ class Planner:
         # A crowded board may allow endless laps but no certified escape.
         # After three board lengths of waiting, take the roomiest legal meal.
         if risky_route and self._visits.total() >= 3 * board.capacity:
-            return Plan(risky_route, "food", expanded)
+            return Plan(
+                risky_route,
+                "food",
+                expanded,
+                "After a long wait the pilot risks a meal without a confirmed exit.",
+            )
 
         # Buy time for the moving tail to clear a passage. Prefer unvisited
         # cells with long escapes. If cut off, choose the largest open area.
@@ -171,5 +182,11 @@ class Planner:
             score = (bool(escape), -self._visits[move] if escape else area, escape)
             options.append((score, move))
         (safe, _, _), move = max(options)
-        strategy = "food" if move == food else "tail" if safe else "space"
-        return Plan((move,), strategy, expanded)
+        if move == food:
+            return Plan(
+                (move,),
+                "food",
+                expanded,
+                "No exit looks safe. Taking the apple leaves the most open space.",
+            )
+        return Plan((move,), "tail" if safe else "space", expanded)

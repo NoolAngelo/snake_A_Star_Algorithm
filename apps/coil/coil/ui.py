@@ -22,11 +22,14 @@ from .art import (
     Color,
     Point,
     icon,
+    lettering,
     mark,
+    stroke,
     text,
 )
 from .controls import Controls
-from .session import MODES, SPEEDS
+from .model import legal_moves
+from .session import MODES, SPEEDS, Run
 
 SIZE = (1120, 840)
 PANEL_RECT = pg.Rect(776, 88, 316, 724)
@@ -35,6 +38,7 @@ SLIDER = pg.Rect(845, 550, 178, 38)
 DIALOG = pg.Rect(296, 142, 528, 556)
 CLOSE = pg.Rect(DIALOG.right - 63, DIALOG.y + 23, 40, 40)
 BUTTONS = {
+    "inspect": pg.Rect(477, 24, 146, 40),
     "help": pg.Rect(854, 24, 132, 40),
     "sound": pg.Rect(996, 24, 42, 40),
     "fullscreen": pg.Rect(1048, 24, 44, 40),
@@ -51,6 +55,12 @@ BUTTONS = {
     "seed": pg.Rect(LEFT, 697, 268, 38),
     "shuffle": pg.Rect(LEFT, 745, 268, 44),
 }
+INSPECT_BUTTONS = {
+    "previous": pg.Rect(LEFT, 477, 45, 48),
+    "next": pg.Rect(RIGHT - 45, 477, 45, 48),
+    "timeline": pg.Rect(LEFT, 529, RIGHT - LEFT, 24),
+    "step": pg.Rect(LEFT, 695, 268, 52),
+}
 _STRATEGIES = {
     "food": "Seeking food",
     "space": "Making room",
@@ -61,6 +71,14 @@ _STRATEGIES = {
     "lost": "Run over",
     "won": "Board cleared",
 }
+_REASONS = {
+    "tail": "No safe meal was found. This move keeps a path open to the tail.",
+    "space": "The tail looks cut off. This move leaves the most reachable space.",
+    "trapped": "Every exit is blocked. Step once more to end the run.",
+    "cycle": "Follow the next cell on a loop that visits every square once.",
+    "shortcut": "Skip ahead on the loop without passing the apple or the tail.",
+    "won": "The snake occupies every open cell.",
+}
 _SHORTCUTS = [
     ("Pause or resume", "Space"),
     ("Advance one move and pause", "."),
@@ -69,6 +87,7 @@ _SHORTCUTS = [
     ("Steer in Manual", "Arrows or WASD"),
     ("Change speed", "- / +"),
     ("Show or hide route", "P"),
+    ("Inspect a pilot / Browse moves", "I / Left, Right"),
     ("Sound / Fullscreen", "M / F"),
     ("Controls / Quit", "H / Esc"),
 ]
@@ -79,19 +98,58 @@ def target_at(point: Point, controls: Controls) -> str | None:
         return "seed" if BUTTONS["seed"].collidepoint(point) else None
     if controls.help:
         return "help" if CLOSE.collidepoint(point) or not DIALOG.collidepoint(point) else None
+    if controls.inspecting and point[1] >= PANEL_RECT.top:
+        for name, rect in INSPECT_BUTTONS.items():
+            if rect.collidepoint(point) and _available(name, controls):
+                return name
+        return None
     for name, rect in BUTTONS.items():
         if rect.collidepoint(point):
-            if (name == "route" and controls.mode == "manual") or (
-                name == "step" and controls.ended
-            ):
+            if name in ("inspect", "route") and controls.mode == "manual":
                 return None
-            return name
+            return name if _available(name, controls) else None
     return None
 
 
+def _available(name: str, c: Controls) -> bool:
+    if name == "timeline":
+        return len(c.run.plan.path) > 1
+    if name == "previous":
+        return c.preview > 0
+    if name == "next":
+        return c.preview + 1 < len(c.run.plan.path)
+    return name != "step" or not c.ended
+
+
+def _watch(run: Run, moves: int) -> str:
+    """Explain the selected future cell, using the current tail's release order."""
+    path, state = run.plan.path, run.state
+    cell = path[moves - 1]
+    if cell == state.food:
+        return "The apple adds a segment. The tail stays put on this move."
+    if cell in state.body:
+        release = len(state.body) - state.body.index(cell)
+        if release == moves:
+            return "The tail leaves this cell on the same move the head enters it."
+        gap = moves - release
+        unit = "move" if gap == 1 else "moves"
+        return f"The tail leaves this cell {gap} {unit} before the head arrives."
+    if path[-1] == state.food:
+        left = len(path) - moves
+        unit = "move" if left == 1 else "moves"
+        return f"The apple is {left} more {unit} along the route from here."
+    if run.settings.mode == "circuit":
+        return f"The preview stops after {len(path)} moves. The circuit continues beyond it."
+    return "The pilot will look for a route to the apple again after this step."
+
+
 def set_slider(x: int, controls: Controls) -> None:
-    progress = (x - SLIDER.x) / SLIDER.w
-    controls.speed = SPEEDS[round(max(0.0, min(progress, 1.0)) * (len(SPEEDS) - 1))]
+    slider = INSPECT_BUTTONS["timeline"] if controls.inspecting else SLIDER
+    progress = max(0.0, min((x - slider.x) / slider.w, 1.0))
+    if controls.inspecting:
+        controls.preview = round(progress * max(0, len(controls.run.plan.path) - 1))
+    else:
+        controls.speed = SPEEDS[round(progress * (len(SPEEDS) - 1))]
 
 
 def _box(
@@ -137,12 +195,16 @@ class View:
         s.set_clip(None)
         self._header(controls)
         _box(s, PANEL_RECT, radius=19)
-        for y in (301, 502, 687):
+        dividers = (273, 422, 673) if controls.inspecting else (301, 502, 687)
+        for y in dividers:
             pg.draw.line(s, EDGE, (777, y), (1090, y))
-        self._stats(controls)
-        self._pilot(controls)
-        self._transport(controls)
-        self._seed(controls)
+        if controls.inspecting:
+            self._inspector(controls)
+        else:
+            self._stats(controls)
+            self._pilot(controls)
+            self._transport(controls)
+            self._seed(controls)
         if controls.ended:
             self._result(controls)
         if controls.help:
@@ -162,12 +224,20 @@ class View:
         text(s, "COIL", (82, 43), 39, WHITE, "bold")
         pg.draw.line(s, EDGE, (195, 30), (195, 58))
         text(s, "Autonomous Snake", (216, 44), 19, MUTED)
+        if c.mode != "manual":
+            self._button("inspect")
+            icon(s, "close" if c.inspecting else "route", (500, 44), AQUA)
+            text(s, "Close" if c.inspecting else "Inspect", (518, 44), 16, WHITE, "bold")
+            _box(s, pg.Rect(586, 32, 25, 24), PANEL, EDGE, 5)
+            text(s, "I", (598, 44), 15, MUTED, "mono", "center")
         if c.seed_input is not None:
             label, color = "ENTER SEED", AQUA
         elif c.ended:
             label, color = ("WON", MINT) if c.run.state.status == "won" else ("GAME OVER", CORAL)
         elif c.ready:
             label, color = "READY", AQUA
+        elif c.inspecting:
+            label, color = "INSPECTING", AQUA
         elif c.paused or c.help:
             label, color = "PAUSED", AMBER
         else:
@@ -181,6 +251,99 @@ class View:
         self._button("help")
         icon(s, "help", (879, 44), MUTED, 19)
         text(s, "Controls", (896, 44), 16, WHITE, "bold")
+
+    def _paragraph(self, message: str, y: int, size: int = 16, color: Color = MUTED) -> None:
+        """Wrap to the measured width of the inspector, including proportional fonts."""
+        line = ""
+        for word in message.split():
+            candidate = f"{line} {word}".strip()
+            if lettering(candidate, size, color, "body").get_width() > RIGHT - LEFT:
+                text(self.canvas, line, (LEFT, y), size, color)
+                line, y = word, y + 22
+            else:
+                line = candidate
+        text(self.canvas, line, (LEFT, y), size, color)
+
+    def _inspector(self, c: Controls) -> None:
+        s, run, plan = self.canvas, c.run, c.run.plan
+        text(s, "A* AUTO" if c.mode == "astar" else "CIRCUIT", (LEFT, 123), 15, AQUA, "mono")
+        text(s, f"MOVE {run.state.steps:,}", (RIGHT, 123), 15, MUTED, "mono", "midright")
+        text(s, _STRATEGIES[plan.strategy], (LEFT, 163), 30, WHITE, "bold")
+        reason = plan.reason or _REASONS.get(plan.strategy, run.state.reason)
+        self._paragraph(reason, 205, 17, WHITE)
+
+        moves = legal_moves(run.board, run.state)
+        text(s, "Legal moves", (LEFT, 306))
+        text(s, str(len(moves)), (RIGHT, 306), 17, AQUA, "mono", "midright")
+        text(s, "Nodes expanded", (LEFT, 339))
+        text(s, f"{plan.expanded:,}", (RIGHT, 339), 17, AQUA, "mono", "midright")
+        if c.mode == "circuit":
+            note = "Circuit uses a fixed loop and needs no search."
+        elif plan.expanded:
+            note = "Includes A* and escape checks for the whole route."
+        else:
+            note = "No moves are available to search."
+        self._paragraph(note, 373)
+
+        text(s, "ROUTE PREVIEW", (LEFT, 450), 15, MUTED, "mono")
+        if plan.path:
+            self._preview(c)
+        else:
+            self._paragraph("No future moves to preview.", 506)
+
+        rect = INSPECT_BUTTONS["step"]
+        fill = EDGE if c.ended else (209, 255, 151) if self.hover == "step" else MINT
+        _box(s, rect, fill, None)
+        icon(s, "step", (LEFT + 28, 721), INK)
+        text(s, "Step one move", (LEFT + 52, 721), 19, INK, "bold")
+        _box(s, pg.Rect(RIGHT - 42, 707, 28, 28), fill, INK, 6)
+        text(s, ".", (RIGHT - 28, 719), 20, INK, "mono", "center")
+        text(s, "Left / Right", (LEFT, 776), 14, AQUA, "mono")
+        text(s, "Browse", (LEFT + 108, 776), 15, MUTED)
+        text(s, "Esc", (RIGHT - 77, 776), 14, AQUA, "mono")
+        text(s, "Close", (RIGHT, 776), 15, MUTED, "body", "midright")
+
+    def _preview(self, c: Controls) -> None:
+        assert self.arena is not None
+        s, run = self.canvas, c.run
+        path, moves = run.plan.path, c.preview + 1
+        body = run.project(moves)
+        row, col = divmod(body[0], run.board.cols)
+        delta = body[0] - body[1]
+        direction = {1: "Right", -1: "Left", run.board.cols: "Down", -run.board.cols: "Up"}[delta]
+        text(s, f"{moves} / {len(path)}", (RIGHT, 450), 16, WHITE, "mono", "midright")
+        for name, dx in (("previous", -1), ("next", 1)):
+            rect = INSPECT_BUTTONS[name]
+            _box(s, rect, EDGE if self.hover == name else SOFT)
+            cx, cy = rect.center
+            points = [(cx - dx * 3, cy - 7), (cx + dx * 4, cy), (cx - dx * 3, cy + 7)]
+            stroke(s, WHITE if _available(name, c) else EDGE, points, 3)
+        text(s, direction, (934, 489), 20, WHITE, "bold", "center")
+        text(s, f"x {col:02d}   y {row:02d}", (934, 515), 15, MUTED, "mono", "center")
+        if len(path) > 1:
+            timeline = INSPECT_BUTTONS["timeline"]
+            width = round(timeline.width * c.preview / (len(path) - 1))
+            y = timeline.centery
+            _box(s, pg.Rect(LEFT, y - 2, timeline.width, 4), EDGE, None, 2)
+            _box(s, pg.Rect(LEFT, y - 2, width, 4), AQUA, None, 2)
+            pg.draw.circle(s, WHITE if self.hover == "timeline" else AQUA, (LEFT + width, y), 6)
+        if c.route:
+            # Route dots under the present body mark cells the tail will free.
+            for cell in set(path).intersection(run.state.body):
+                center = self.arena.centers[cell]
+                pg.draw.circle(s, INK, center, 5)
+                pg.draw.circle(s, AQUA, center, 3)
+        for cell, label, left, color in (
+            (body[0], "Future head", LEFT, AQUA),
+            (body[-1], "Future tail", LEFT + 146, AMBER),
+        ):
+            ring = pg.Rect(0, 0, 28, 28)
+            ring.center = self.arena.centers[cell]
+            pg.draw.rect(s, INK, ring, 5, border_radius=9)
+            pg.draw.rect(s, color, ring.inflate(-2, -2), 3, border_radius=8)
+            pg.draw.rect(s, color, (left, 564, 16, 16), 2, border_radius=5)
+            text(s, label, (left + 23, 572), 16, WHITE)
+        self._paragraph(_watch(run, moves), 610)
 
     def _stats(self, c: Controls) -> None:
         s, state, board = self.canvas, c.run.state, c.run.board
@@ -331,8 +494,8 @@ class View:
         _box(s, CLOSE, SOFT)
         icon(s, "close", CLOSE.center)
         for i, (label, key) in enumerate(_SHORTCUTS):
-            y = DIALOG.top + 103 + i * 42
-            pg.draw.line(s, EDGE, (x, y - 21), (right, y - 21))
+            y = DIALOG.top + 103 + i * 38
+            pg.draw.line(s, EDGE, (x, y - 19), (right, y - 19))
             text(s, label, (x, y), 17)
             text(s, key, (right, y), 16, MINT, "mono", "midright")
         text(s, "Changing pilots starts a new run on this seed.", (x, 636), 16, MUTED)

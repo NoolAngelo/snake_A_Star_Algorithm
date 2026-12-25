@@ -34,9 +34,56 @@ class DisplayTests(unittest.TestCase):
 
     def click(self, name):
         vp = self.game.window.viewport
-        x, y = self.ui.BUTTONS[name].center
+        inspector = self.c.inspecting and name in self.ui.INSPECT_BUTTONS
+        buttons = self.ui.INSPECT_BUTTONS if inspector else self.ui.BUTTONS
+        x, y = buttons[name].center
         pos = round(vp.x + x * vp.w / self.ui.SIZE[0]), round(vp.y + y * vp.h / self.ui.SIZE[1])
         self.game.handle(self.pg.event.Event(self.pg.MOUSEBUTTONDOWN, button=1, pos=pos))
+
+    def test_inspector_keyboard_scrubbing_and_nested_help(self):
+        pg = self.pg
+        self.key(pg.K_i)
+        self.key(pg.K_RIGHT)
+        self.game.frame(0.1)
+        self.assertEqual(self.c.preview, 1)
+        self.assertEqual(self.c.run.state.steps, 0)
+        self.key(pg.K_h)
+        self.key(pg.K_LEFT)
+        self.game.frame(0.1)
+        self.assertEqual(self.c.preview, 1)
+        self.key(pg.K_ESCAPE)
+        self.assertTrue(self.c.inspecting)
+        self.key(pg.K_LEFT)
+        self.assertEqual(self.c.preview, 0)
+        self.key(pg.K_PERIOD)
+        self.game.frame(0.1)
+        self.assertEqual(self.c.run.state.steps, 1)
+        self.key(pg.K_ESCAPE)
+        self.assertTrue(self.game.running)
+        self.assertTrue(self.c.active)
+
+    def test_inspector_mouse_controls_are_separate_from_game_controls(self):
+        pg = self.pg
+        self.game.window.screen = pg.display.set_mode((811, 459), pg.RESIZABLE)
+        self.click("play")
+        self.click("inspect")
+        speed = self.c.speed
+        self.click("next")
+        self.assertEqual(self.c.preview, 1)
+        self.click("previous")
+        self.assertEqual(self.c.preview, 0)
+        self.click("timeline")
+        self.game.handle(pg.event.Event(pg.MOUSEMOTION, pos=(1400, 400)))
+        self.game.handle(pg.event.Event(pg.MOUSEBUTTONUP, button=1))
+        self.assertEqual(self.c.preview, len(self.c.run.plan.path) - 1)
+        self.game.frame(0.1)
+        self.assertEqual(self.c.speed, speed)
+        self.assertEqual(self.c.run.state.steps, 0)
+        self.click("step")
+        self.click("inspect")
+        self.assertEqual(self.c.run.state.steps, 1)
+        self.assertTrue(self.c.paused)
+        self.assertFalse(self.c.inspecting)
 
     def test_window_transform_and_button_controls(self):
         for bounds in ((851, 490), (496, 724), self.ui.SIZE):

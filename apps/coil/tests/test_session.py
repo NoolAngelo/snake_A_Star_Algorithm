@@ -9,6 +9,69 @@ from coil.session import SPEEDS, Run, Settings
 
 
 class InputTests(unittest.TestCase):
+    def test_seek_stops_at_requested_move_or_finished_game(self):
+        c = Controls(Settings(42))
+        c.seek(250)
+        self.assertTrue(c.paused)
+        self.assertEqual(c.blend, 1)
+        self.assertEqual(c.run.state.steps, 250)
+        self.assertEqual(c.best["astar"], c.run.state.score)
+        self.assertGreater(c.best["astar"], 0)
+        c = Controls(Settings(0, "circuit", cols=6, rows=6))
+        c.seek(10_000)
+        self.assertTrue(c.ended)
+        self.assertEqual(c.best["circuit"], 32)
+        self.assertLess(c.run.state.steps, 10_000)
+
+    def test_preview_matches_actual_body_through_growth_without_consuming_rng(self):
+        for mode in ("astar", "circuit"):
+            settings = Settings(12, mode)
+            live, reference = Run(settings), Run(settings)
+            route = live.plan
+            for moves in range(1, len(route.path) + 1):
+                self.assertEqual(live.project(moves), reference.step().body)
+            self.assertIs(live.plan, route)
+            self.assertEqual(live.state.steps, 0)
+            with self.assertRaises(ValueError):
+                live.project(len(route.path) + 1)
+            for _ in route.path:
+                live.step()
+            self.assertEqual(live.state, reference.state)
+            self.assertEqual(live.plan, reference.plan)
+
+    def test_inspection_and_stepping_preserve_the_prior_pause_state(self):
+        for paused in (False, True):
+            c = Controls(Settings(17), paused=paused)
+            before, plan = c.run.state, c.run.plan
+            c.action("inspect")
+            c.advance(5)
+            self.assertFalse(c.active)
+            c.action("previous")
+            self.assertEqual(c.preview, 0)
+            for _ in plan.path:
+                c.action("next")
+            self.assertEqual(c.preview, len(plan.path) - 1)
+            self.assertIs(c.run.state, before)
+            c.action("step")
+            c.advance(5)
+            self.assertEqual(c.run.state.steps, 1)
+            self.assertEqual(c.run.state.body[0], plan.path[0])
+            self.assertEqual(c.preview, 0)
+            self.assertTrue(c.inspecting)
+            c.action("inspect")
+            self.assertEqual(c.paused, paused)
+            self.assertEqual(c.active, not paused)
+
+    def test_inspection_resets_on_pilot_change_and_leaves_manual_alone(self):
+        c = Controls(Settings(19, "circuit"))
+        c.action("inspect")
+        c.action("next")
+        c.action("manual")
+        c.action("inspect")
+        self.assertFalse(c.inspecting)
+        self.assertTrue(c.ready)
+        self.assertEqual(c.preview, 0)
+
     def test_two_fast_turns_cannot_reverse_or_skip_a_corner(self):
         run = Run(Settings(0, "manual", density=0))
         start = run.state.body[0]

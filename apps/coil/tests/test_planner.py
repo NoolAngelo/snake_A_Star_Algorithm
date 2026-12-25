@@ -10,10 +10,14 @@ class PlannerTests(unittest.TestCase):
         planner = Planner()
         plan = planner.plan(board, state)
         self.assertEqual(plan.strategy, "food")
+        self.assertTrue(plan.reason)
         self.assertEqual(plan.path[-1], state.food)
         for i, move in enumerate(plan.path):
             self.assertIn(move, legal_moves(board, state))
-            self.assertEqual(planner.plan(board, state).path, plan.path[i:])
+            remaining = planner.plan(board, state)
+            self.assertEqual(remaining.path, plan.path[i:])
+            self.assertEqual(remaining.reason, plan.reason)
+            self.assertEqual(remaining.expanded, plan.expanded)
             if move == state.food:
                 self.assertEqual(i, len(plan.path) - 1)
                 return State((move,) + state.body, None)
@@ -44,6 +48,7 @@ class PlannerTests(unittest.TestCase):
         state = State((1, 4, 5, 8), 2)
         # A direct meal pins the head between cells 1 and 5.
         self.assertFalse(legal_moves(board, State((2,) + state.body, 0)))
+        self.assertIn("different approach", Planner().plan(board, state).reason)
         after = self.check_food_route(board, state)
         self.assertTrue(legal_moves(board, after))
 
@@ -80,6 +85,7 @@ class PlannerTests(unittest.TestCase):
             move = planner.plan(board, state).path[0]
             self.assertIn(move, legal_moves(board, state))
             if move == state.food:
+                self.assertIn("risks", planner.plan(board, state).reason)
                 return
             state = State((move,) + state.body[:-1], state.food, step + 1)
         self.fail("The planner kept circling indefinitely")

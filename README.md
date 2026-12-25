@@ -1,42 +1,55 @@
-# Coil — Autonomous Snake
+# Coil · Autonomous Snake
 
-Coil is the primary game in this repository: a desktop Snake game with A*,
-Circuit, and manual pilots.
+**Can a snake safely plan a route through its own body?** In Coil, A* predicts when each cell will become free. You can pause the game, inspect its next decision, then step forward to see whether the prediction holds.
 
-[Watch Coil gameplay](apps/coil/assets/Coil-gameplay.mp4) ·
-[Read the full game guide](apps/coil/README.md)
+[Play](#play) · [Watch 20 seconds of gameplay](apps/coil/assets/Coil-gameplay.mp4) · [Explore the algorithms](apps/coil/README.md) · [Reproduce the benchmark](apps/coil/benchmarks/README.md)
 
-## Quick start
+![Coil inspecting a route through the moving tail on seed 418213 at move 934](apps/coil/assets/decision.png)
 
-```bash
-cd apps/coil
+## Play
+
+Use Python 3.10 or newer. From the repository root on macOS or Linux, run
+
+```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
-python snake.py
+python -m pip install ./apps/coil
+coil
 ```
 
-On Windows, create the environment with `py -m venv .venv`, then use
-`.venv\Scripts\python.exe` for the install and run commands.
+[Windows, source and headless setup](docs/INSTALLATION.md)
 
-Press `1`, `2`, or `3` to switch pilots. Use `H` to see all controls.
+| Key | Pilot | What to watch |
+| --- | --- | --- |
+| **1** | A* Auto | The snake tests its escape after eating on a 25 × 25 board with walls. |
+| **2** | Circuit | Safe shortcuts preserve a loop that fills the open 24 × 24 board. |
+| **3** | Manual | Steer with the arrow keys or WASD on the same obstacle layout as A*. |
 
-## Results
+Press **Space** to pause, **.** to advance one move or **H** for controls.
 
-On 20 identical seeded boards with a 10,000-move limit, Coil A* averaged 254.3
-points and reached the limit on all 20 runs. The supplied original planner
-averaged 57.3 and reached the limit on none. This compares score and survival,
-not search speed. See the
-[methodology](apps/coil/README.md#measured-results) and
-[seed-by-seed results](apps/coil/benchmarks/comparison.csv).
+## Try the decision in the screenshot
 
-## Repository layout
-
-```text
-apps/coil/   Primary game, source, tests, and gameplay video
-legacy/      Original standalone games, analysis, data, and references
-docs/        Repository-level installation guide
-.github/     CI for Coil and the legacy project
+```sh
+coil --seed 418213 --at-step 934
 ```
 
-The original games and trial records are retained under [legacy/](legacy/README.md).
+Press **I** and drag the timeline to move **17 of 28**. Use **←** and **→** for fine control. The target at **(12, 5)** is occupied right now. On that move the tail leaves just as the head arrives. Use **.** to take real steps, or press **I** again and **Space** to watch the rest of the route.
+
+The [replay test](apps/coil/tests/test_replay.py) checks every move through the next apple.
+
+## Does planning around the tail help?
+
+We compared both planners on 20 matched starting positions with a 10,000-move cap per run.
+
+| Planner | Mean apples | Runs still alive at the cap |
+| --- | ---: | ---: |
+| Original static A* | 57.3 | 0 / 20 |
+| Coil A* | 254.3 | 20 / 20 |
+
+The original planner stopped with legal moves remaining on 18 boards. Coil can still get trapped on longer runs. See the [method](apps/coil/benchmarks/README.md) and [seed-by-seed results](apps/coil/benchmarks/comparison.csv) to verify the scores and survival counts.
+
+## Explore the repository
+
+- [Coil](apps/coil/) contains the game, pilots, tests and benchmarks.
+- [Contributing](CONTRIBUTING.md) maps the code and describes the checks for a change.
+- [Legacy](legacy/README.md) preserves the original standalone games, trial data, plots and research.

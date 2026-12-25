@@ -1,0 +1,3 @@
+include snake.py
+include benchmarks/*.py benchmarks/comparison.csv benchmarks/README.md
+include tests/*.py

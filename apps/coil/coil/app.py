@@ -25,6 +25,7 @@ KEYS = {
     pg.K_F11: "fullscreen",
     pg.K_h: "help",
     pg.K_SLASH: "help",
+    pg.K_i: "inspect",
     pg.K_p: "route",
     pg.K_1: "astar",
     pg.K_2: "circuit",
@@ -132,6 +133,7 @@ class App:
 
     def _action(self, name: str) -> None:
         c = self.controls
+        self.dragging = False
         if name == "fullscreen" and not c.help:
             self.window.toggle()
         elif name == "sound" and not c.help:
@@ -160,10 +162,14 @@ class App:
             elif event.key == pg.K_ESCAPE:
                 if c.help:
                     c.action("help")
+                elif c.inspecting:
+                    self._action("inspect")
                 elif self.window.full:
                     self.window.toggle()
                 else:
                     self.running = False
+            elif c.inspecting and event.key in (pg.K_LEFT, pg.K_RIGHT):
+                c.action("previous" if event.key == pg.K_LEFT else "next")
             elif event.key in ARROWS:
                 c.steer(ARROWS[event.key])
             elif event.key in KEYS:
@@ -173,7 +179,7 @@ class App:
             name = target_at(pos, c)
             if c.seed_input is not None:
                 c.edit_seed("apply" if name == "seed" and c.seed_input else "cancel")
-            elif name == "slider":
+            elif name in ("slider", "timeline"):
                 self.dragging = True
                 set_slider(pos[0], c)
             elif name:
@@ -208,11 +214,16 @@ class App:
         self.window.show(self.view.draw(c, target_at(pos, c), self.time))
 
 
-def play(settings: Settings, speed: int | None = None, paused: bool = False) -> None:
+def play(
+    settings: Settings, speed: int | None = None, paused: bool = False, at_step: int | None = None
+) -> None:
     pg.display.init()
     pg.font.init()
     try:
-        app = App(Controls(settings, speed, paused))
+        controls = Controls(settings, speed, paused)
+        if at_step is not None:
+            controls.seek(at_step)
+        app = App(controls)
         clock = pg.time.Clock()
         while app.running:
             app.frame(clock.tick(60) / 1000)

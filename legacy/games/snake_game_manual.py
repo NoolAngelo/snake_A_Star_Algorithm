@@ -31,14 +31,15 @@ class GameState(Enum):
     GAME_OVER = 4
 
 # Colors
-BLACK = (0, 0, 0)
-WHITE = (255, 255, 255)
-BLUE = (0, 0, 255)
-GREEN = (0, 255, 0)
-RED = (255, 0, 0)
-GRAY = (128, 128, 128)
-YELLOW = (255, 255, 0)
-DARK_GREEN = (0, 128, 0)
+BLACK = (8, 12, 25)
+WHITE = (190, 255, 230)
+BLUE = (70, 235, 255)
+FOOD_PINK = (255, 74, 169)
+RED = (255, 83, 117)
+GRAY = (129, 151, 183)
+YELLOW = (255, 211, 104)
+FOOD_SHADOW = (119, 31, 95)
+GRID = (20, 31, 51)
 
 # Game dimensions
 cols = GAME_CONFIG['cols']
@@ -52,6 +53,12 @@ cell_height = height // rows
 screen = pygame.display.set_mode([width, height])
 pygame.display.set_caption("Snake Game - Manual Control (WASD)")
 clock = pygame.time.Clock()
+background = pygame.Surface((width, height))
+background.fill(BLACK)
+for x in range(0, width, cell_width):
+    pygame.draw.line(background, GRID, (x, 0), (x, height))
+for y in range(0, height, cell_height):
+    pygame.draw.line(background, GRID, (0, y), (width, y))
 
 # Direction constants
 UP = (0, -1)
@@ -111,9 +118,20 @@ class Snake:
         """Draw snake on the surface"""
         for i, (x, y) in enumerate(self.body):
             color = BLUE if i == 0 else WHITE  # Head is blue, body is white
-            rect = pygame.Rect(x * cell_width, y * cell_height, cell_width, cell_height)
-            pygame.draw.rect(surface, color, rect)
-            pygame.draw.rect(surface, BLACK, rect, 1)  # Border
+            rect = pygame.Rect(
+                x * cell_width + 2, y * cell_height + 2,
+                cell_width - 4, cell_height - 4
+            )
+            pygame.draw.rect(surface, color, rect, border_radius=5)
+            if i == 0:
+                if self.direction[0]:
+                    eye_x = rect.right - 6 if self.direction[0] > 0 else rect.left + 6
+                    eyes = ((eye_x, rect.top + 6), (eye_x, rect.bottom - 6))
+                else:
+                    eye_y = rect.bottom - 6 if self.direction[1] > 0 else rect.top + 6
+                    eyes = ((rect.left + 6, eye_y), (rect.right - 6, eye_y))
+                for eye in eyes:
+                    pygame.draw.circle(surface, BLACK, eye, 2)
 
 class Food:
     """Food class for managing food placement and rendering"""
@@ -136,9 +154,10 @@ class Food:
     def draw(self, surface):
         """Draw food on the surface"""
         x, y = self.position
-        rect = pygame.Rect(x * cell_width, y * cell_height, cell_width, cell_height)
-        pygame.draw.rect(surface, GREEN, rect)
-        pygame.draw.rect(surface, DARK_GREEN, rect, 2)
+        center = (x * cell_width + cell_width // 2, y * cell_height + cell_height // 2)
+        pygame.draw.circle(surface, FOOD_SHADOW, center, cell_width // 2 - 1)
+        pygame.draw.circle(surface, FOOD_PINK, center, cell_width // 3)
+        pygame.draw.circle(surface, WHITE, (center[0] - 2, center[1] - 2), 2)
 
 class Game:
     """Main game class managing game state and logic"""
@@ -166,13 +185,14 @@ class Game:
         """Handle keyboard input based on game state"""
         if event.type == pygame.KEYDOWN:
             if self.state == GameState.MENU:
-                self.handle_menu_input(event.key)
+                return self.handle_menu_input(event.key)
             elif self.state == GameState.PLAYING:
-                self.handle_game_input(event.key)
+                return self.handle_game_input(event.key)
             elif self.state == GameState.PAUSED:
-                self.handle_pause_input(event.key)
+                return self.handle_pause_input(event.key)
             elif self.state == GameState.GAME_OVER:
-                self.handle_game_over_input(event.key)
+                return self.handle_game_over_input(event.key)
+        return True
     
     def handle_menu_input(self, key):
         """Handle input in menu state"""
@@ -239,10 +259,10 @@ class Game:
     
     def draw_menu(self):
         """Draw main menu"""
-        screen.fill(BLACK)
+        screen.blit(background, (0, 0))
         
         # Title
-        title_text = self.font_large.render("SNAKE GAME", True, WHITE)
+        title_text = self.font_large.render("SNAKE GAME", True, BLUE)
         title_rect = title_text.get_rect(center=(width // 2, height // 3))
         screen.blit(title_text, title_rect)
         
@@ -269,23 +289,20 @@ class Game:
     
     def draw_game(self):
         """Draw game elements"""
-        screen.fill(BLACK)
+        screen.blit(background, (0, 0))
         
         # Draw snake and food
         self.snake.draw(screen)
         self.food.draw(screen)
         
+        pygame.draw.rect(screen, (13, 21, 38), (8, 8, width - 16, 48), border_radius=10)
         # Draw score
-        score_text = self.font_medium.render(f"Score: {self.score}", True, WHITE)
-        screen.blit(score_text, (10, 10))
+        score_text = self.font_medium.render(f"SCORE  {self.score:03}", True, BLUE)
+        screen.blit(score_text, (20, 14))
         
         # Draw high score
-        high_score_text = self.font_small.render(f"High: {self.high_score}", True, GRAY)
-        screen.blit(high_score_text, (10, 50))
-        
-        # Draw controls hint
-        controls_text = self.font_small.render("P-Pause | Q-Menu", True, GRAY)
-        screen.blit(controls_text, (width - 150, 10))
+        high_score_text = self.font_small.render(f"BEST  {self.high_score:03}", True, YELLOW)
+        screen.blit(high_score_text, (width - 140, 20))
     
     def draw_pause(self):
         """Draw pause screen"""
@@ -293,7 +310,7 @@ class Game:
         
         # Semi-transparent overlay
         overlay = pygame.Surface((width, height))
-        overlay.set_alpha(128)
+        overlay.set_alpha(190)
         overlay.fill(BLACK)
         screen.blit(overlay, (0, 0))
         
@@ -313,7 +330,7 @@ class Game:
     
     def draw_game_over(self):
         """Draw game over screen"""
-        screen.fill(BLACK)
+        screen.blit(background, (0, 0))
         
         # Game Over text
         game_over_text = self.font_large.render("GAME OVER", True, RED)

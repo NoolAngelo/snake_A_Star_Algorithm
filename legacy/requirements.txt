@@ -1,0 +1,5 @@
+# Dependencies for the legacy games and trial analysis; Coil has its own requirements.
+pygame>=2.0.0
+numpy>=1.20.0
+matplotlib>=3.3.0
+scipy>=1.7.0

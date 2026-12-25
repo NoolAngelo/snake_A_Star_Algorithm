@@ -1,8 +1,8 @@
-from pygame import display, time, draw, QUIT, init, KEYDOWN, K_a, K_s, K_d, K_w, K_ESCAPE
+from pygame import display, time, draw, QUIT, init, KEYDOWN, K_ESCAPE
 from random import randint
 import pygame
 import sys
-from numpy import sqrt
+from math import sqrt
 
 # Initialize pygame
 init()
@@ -23,12 +23,12 @@ score = 0
 game_over = False
 
 # Colors
-BLACK = (0, 0, 0)
-WHITE = (255, 255, 255)
-BLUE = (0, 0, 255)
-GREEN = (0, 255, 0)
-RED = (255, 0, 0)
-GRAY = (128, 128, 128)
+BLACK = (8, 12, 25)
+WHITE = (190, 255, 230)
+BLUE = (70, 235, 255)
+GREEN = (255, 74, 169)
+RED = (255, 83, 117)
+GRAY = (129, 151, 183)
 
 # Game dimensions
 cols = GAME_CONFIG['cols']
@@ -42,6 +42,15 @@ hr = height / rows
 screen = display.set_mode([width, height])
 display.set_caption("Snake A* Algorithm - Autonomous Pathfinding Game")
 clock = time.Clock()
+score_font = pygame.font.Font(None, 34)
+title_font = pygame.font.Font(None, 22)
+game_over_font = pygame.font.Font(None, 48)
+background = pygame.Surface((width, height))
+background.fill(BLACK)
+for x in range(cols + 1):
+    draw.line(background, (20, 31, 51), (int(x * wr), 0), (int(x * wr), height))
+for y in range(rows + 1):
+    draw.line(background, (20, 31, 51), (0, int(y * hr)), (width, int(y * hr)))
 
 
 # Enhanced A* algorithm with error handling and optimization
@@ -144,13 +153,11 @@ class Spot:
         self.obstrucle = randint(1, 101) < GAME_CONFIG['obstacle_probability']
 
     def show(self, color):
-        """Draw the spot on screen with proper positioning"""
-        draw.rect(screen, color, [
-            self.x * hr + 2, 
-            self.y * wr + 2, 
-            hr - 4, 
-            wr - 4
-        ])
+        """Draw a rounded grid cell."""
+        draw.rect(screen, color, (
+            int(self.x * hr + 2), int(self.y * wr + 2),
+            int(hr - 4), int(wr - 4)
+        ), border_radius=5)
 
     def add_neighbors(self):
         """Add valid neighbors to this spot"""
@@ -206,15 +213,18 @@ def place_food():
 
 def draw_ui():
     """Draw the user interface elements"""
-    # Display score
-    font = pygame.font.Font(None, 36)
-    score_text = font.render(f"Score: {score}", True, WHITE)
-    screen.blit(score_text, (10, 10))
+    draw.rect(screen, (13, 21, 38), (8, 8, width - 16, 46), border_radius=10)
+    score_text = score_font.render(f"SCORE  {score:03}", True, BLUE)
+    screen.blit(score_text, (20, 14))
     
-    # Display game title
-    title_font = pygame.font.Font(None, 24)
-    title_text = title_font.render("Snake A* Algorithm", True, GRAY)
-    screen.blit(title_text, (10, height - 30))
+    title_text = title_font.render("A* AUTO", True, GRAY)
+    screen.blit(title_text, (width - 92, 20))
+
+def draw_food():
+    center = (int(food.x * hr + hr / 2), int(food.y * wr + wr / 2))
+    draw.circle(screen, (119, 31, 95), center, int(hr * 0.44))
+    draw.circle(screen, GREEN, center, int(hr * 0.29))
+    draw.circle(screen, WHITE, (center[0] - 2, center[1] - 2), 2)
 
 def handle_movement():
     """Handle snake movement with improved error checking"""
@@ -270,7 +280,7 @@ initialize_game()
 # Main game loop
 while not done:
     clock.tick(GAME_CONFIG['fps'])
-    screen.fill(BLACK)
+    screen.blit(background, (0, 0))
     
     # Handle movement and check for game over
     if not handle_movement():
@@ -285,7 +295,7 @@ while not done:
             if grid[i][j].obstrucle:
                 grid[i][j].show(RED)
 
-    food.show(GREEN)
+    draw_food()
     snake[-1].show(BLUE)  # Highlight snake head
     
     # Draw UI
@@ -293,12 +303,11 @@ while not done:
     
     # Display game over message
     if game_over:
-        font = pygame.font.Font(None, 48)
-        game_over_text = font.render("GAME OVER", True, RED)
+        game_over_text = game_over_font.render("GAME OVER", True, RED)
         text_rect = game_over_text.get_rect(center=(width//2, height//2))
         screen.blit(game_over_text, text_rect)
         
-        restart_text = font.render("Press R to restart", True, WHITE)
+        restart_text = game_over_font.render("Press R to restart", True, WHITE)
         restart_rect = restart_text.get_rect(center=(width//2, height//2 + 50))
         screen.blit(restart_text, restart_rect)
 

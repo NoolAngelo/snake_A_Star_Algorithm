@@ -1,0 +1,21 @@
+seed,old_steps,old_score,old_stop,legal_moves_at_old_stop,new_steps,new_score,new_stop
+0,1325,72,no path,3,10000,251,limit
+1,1222,66,no path,2,10000,248,limit
+2,728,39,no path,3,10000,249,limit
+3,1426,73,no path,3,10000,253,limit
+4,1026,57,no path,3,10000,261,limit
+5,1155,62,no path,2,10000,246,limit
+6,639,39,no path,0,10000,255,limit
+7,782,47,no path,2,10000,254,limit
+8,755,44,no path,2,10000,258,limit
+9,641,35,no path,0,10000,257,limit
+10,1397,69,no path,2,10000,250,limit
+11,585,33,no path,2,10000,256,limit
+12,1144,64,no path,3,10000,268,limit
+13,860,47,no path,2,10000,245,limit
+14,841,48,no path,2,10000,247,limit
+15,1608,79,no path,3,10000,259,limit
+16,1417,72,no path,1,10000,262,limit
+17,1533,78,no path,2,10000,251,limit
+18,889,47,no path,1,10000,265,limit
+19,1340,75,no path,3,10000,251,limit

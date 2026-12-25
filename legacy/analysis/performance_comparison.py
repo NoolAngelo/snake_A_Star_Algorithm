@@ -3,11 +3,12 @@ Performance Comparison Tool for Snake A* Algorithm
 This script allows comparison of different algorithm configurations or datasets
 """
 
+import csv
 import matplotlib.pyplot as plt
 import numpy as np
-import statistics
+import random
 from scipy import stats
-import pandas as pd
+from analysis.trial_data import load_trials
 
 class PerformanceComparator:
     def __init__(self):
@@ -55,25 +56,31 @@ class PerformanceComparator:
         print("=" * 100)
         
         # Create comparison table
-        df_data = []
+        rows = []
         for name, data in self.datasets.items():
-            stats = data['stats']
-            df_data.append([
+            dataset_stats = data['stats']
+            rows.append([
                 name,
-                f"{stats['mean']:.2f}",
-                f"{stats['median']:.2f}",
-                f"{stats['std']:.2f}",
-                f"{stats['cv']:.1f}%",
-                f"{stats['min']}-{stats['max']}",
-                f"{stats['improvement_rate']:.1f}%"
+                f"{dataset_stats['mean']:.2f}",
+                f"{dataset_stats['median']:.2f}",
+                f"{dataset_stats['std']:.2f}",
+                f"{dataset_stats['cv']:.1f}%",
+                f"{dataset_stats['min']}-{dataset_stats['max']}",
+                f"{dataset_stats['improvement_rate']:.1f}%"
             ])
         
-        df = pd.DataFrame(df_data, columns=[
+        headers = [
             'Dataset', 'Mean', 'Median', 'Std Dev', 'CV', 'Range', 'Improvement Rate'
-        ])
+        ]
+        widths = [
+            max(len(headers[i]), *(len(row[i]) for row in rows))
+            for i in range(len(headers))
+        ]
         
         print("\n📊 STATISTICAL COMPARISON:")
-        print(df.to_string(index=False))
+        print("  ".join(value.ljust(widths[i]) for i, value in enumerate(headers)))
+        for row in rows:
+            print("  ".join(value.ljust(widths[i]) for i, value in enumerate(row)))
         
         # Performance ranking
         print(f"\n🏆 PERFORMANCE RANKING (by mean score):")
@@ -99,7 +106,7 @@ class PerformanceComparator:
                 scores2 = self.datasets[name2]['scores']
                 
                 # T-test
-                t_stat, p_value = stats.ttest_ind(scores1, scores2)
+                _, p_value = stats.ttest_ind(scores1, scores2)
                 significance = "Significant" if p_value < 0.05 else "Not significant"
                 
                 print(f"  • {name1} vs {name2}: {significance} (p={p_value:.4f})")
@@ -133,7 +140,9 @@ class PerformanceComparator:
         ax2 = axes[0, 1]
         scores_list = [data['scores'] for data in self.datasets.values()]
         labels = list(self.datasets.keys())
-        bp = ax2.boxplot(scores_list, labels=labels, patch_artist=True)
+        bp = ax2.boxplot(scores_list, patch_artist=True)
+        ax2.set_xticks(range(1, len(labels) + 1))
+        ax2.set_xticklabels(labels)
         
         # Color the boxes
         for patch, color in zip(bp['boxes'], colors):
@@ -235,45 +244,48 @@ class PerformanceComparator:
     
     def export_comparison_data(self, filename="performance_comparison.csv"):
         """Export comparison data to CSV"""
-        data_rows = []
-        for name, data in self.datasets.items():
-            stats = data['stats']
-            row = {
-                'Dataset': name,
-                'Description': data['description'],
-                'Mean': stats['mean'],
-                'Median': stats['median'],
-                'Std_Dev': stats['std'],
-                'Min': stats['min'],
-                'Max': stats['max'],
-                'Q25': stats['q25'],
-                'Q75': stats['q75'],
-                'CV_Percent': stats['cv'],
-                'Improvement_Rate': stats['improvement_rate']
-            }
-            data_rows.append(row)
-        
-        df = pd.DataFrame(data_rows)
-        df.to_csv(filename, index=False)
+        fieldnames = [
+            'Dataset', 'Description', 'Mean', 'Median', 'Std_Dev', 'Min',
+            'Max', 'Q25', 'Q75', 'CV_Percent', 'Improvement_Rate'
+        ]
+        with open(filename, 'w', newline='', encoding='utf-8') as output:
+            writer = csv.DictWriter(output, fieldnames=fieldnames)
+            writer.writeheader()
+            for name, data in self.datasets.items():
+                dataset_stats = data['stats']
+                writer.writerow({
+                    'Dataset': name,
+                    'Description': data['description'],
+                    'Mean': dataset_stats['mean'],
+                    'Median': dataset_stats['median'],
+                    'Std_Dev': dataset_stats['std'],
+                    'Min': dataset_stats['min'],
+                    'Max': dataset_stats['max'],
+                    'Q25': dataset_stats['q25'],
+                    'Q75': dataset_stats['q75'],
+                    'CV_Percent': dataset_stats['cv'],
+                    'Improvement_Rate': dataset_stats['improvement_rate']
+                })
         print(f"Comparison data exported to {filename}")
 
 
 # Example usage
 if __name__ == "__main__":
+    rng = np.random.default_rng(42)
+    baseline_rng = random.Random(42)
     # Create comparator instance
     comparator = PerformanceComparator()
     
-    # Current A* implementation results
-    current_scores = [33, 48, 68, 35, 43, 52, 61, 36, 41, 56, 45, 78, 80, 79, 36, 48, 92, 56, 40, 36]
+    current_scores = [score for _, score, _ in load_trials()]
     comparator.add_dataset("Current A*", current_scores, "Current A* implementation with obstacles")
     
     # Simulated improved algorithm (example)
-    improved_scores = [x + np.random.randint(-5, 15) for x in current_scores]
+    improved_scores = [x + rng.integers(-5, 15) for x in current_scores]
     improved_scores = [max(10, min(100, score)) for score in improved_scores]  # Bound scores
     comparator.add_dataset("Improved A*", improved_scores, "A* with enhanced heuristics")
     
     # Simulated baseline (random movement)
-    baseline_scores = [np.random.randint(5, 25) for _ in range(20)]
+    baseline_scores = [baseline_rng.randint(5, 25) for _ in range(20)]
     comparator.add_dataset("Random Baseline", baseline_scores, "Random movement baseline")
     
     # Generate comparison report and visualizations

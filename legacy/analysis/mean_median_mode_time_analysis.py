@@ -1,15 +1,11 @@
 #mean median and mode with time taken for each trial
 import matplotlib.pyplot as plt
 import statistics
+from analysis.trial_data import load_trials
 
-# Trial numbers
-trials = list(range(1, 21))
-
-# Scores
-scores = [33, 48, 68, 35, 43, 52, 61, 36, 41, 56, 45, 78, 80, 79, 36, 48, 92, 56, 40, 36]
-
-# Time taken (converted to seconds for uniformity)
-time_taken = [53, 75, 178, 56.4, 91, 135, 150, 59, 80, 110, 98, 190, 201, 185, 73, 74, 75, 76, 77, 78]
+trial_data = load_trials()
+trials = [trial for trial, _, _ in trial_data]
+time_taken = [seconds for _, _, seconds in trial_data]
 
 # Calculate mean, median, and mode
 mean_time = statistics.mean(time_taken)

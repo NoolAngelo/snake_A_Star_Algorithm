@@ -1,9 +1,9 @@
 import matplotlib.pyplot as plt
 import numpy as np
 import statistics
+from analysis.trial_data import load_trials
 
-# Given data
-tries = [33, 48, 68, 35, 43, 52, 61, 36, 41, 56, 45, 78, 80, 79, 36, 48, 92, 56, 40, 36]
+tries = [score for _, score, _ in load_trials()]
 
 # Statistical analysis
 mean_score = statistics.mean(tries)

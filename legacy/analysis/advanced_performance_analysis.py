@@ -5,25 +5,20 @@ This script provides comprehensive analysis of the snake game performance data
 
 import matplotlib.pyplot as plt
 import numpy as np
-import statistics
 from scipy import stats
-import seaborn as sns
+from analysis.trial_data import load_trials
 
-# Set style for better-looking plots
-plt.style.use('seaborn-v0_8')
-sns.set_palette("husl")
+plt.style.use('ggplot')
 
 class SnakePerformanceAnalyzer:
-    def __init__(self, scores, times=None):
+    def __init__(self, scores):
         """
-        Initialize the analyzer with scores and optional time data
+        Initialize the analyzer with scores
         
         Args:
             scores (list): List of game scores
-            times (list, optional): List of time taken for each game
         """
         self.scores = np.array(scores)
-        self.times = np.array(times) if times else None
         self.n_trials = len(scores)
         
     def basic_statistics(self):
@@ -224,7 +219,8 @@ class SnakePerformanceAnalyzer:
         
         # 2. Box plot
         ax2 = plt.subplot(3, 3, 2)
-        plt.boxplot(self.scores, labels=['Scores'])
+        plt.boxplot(self.scores)
+        plt.xticks([1], ['Scores'])
         plt.ylabel('Score')
         plt.title('Score Distribution (Box Plot)')
         plt.grid(True, alpha=0.3)
@@ -334,14 +330,10 @@ class SnakePerformanceAnalyzer:
 
 # Example usage with the snake game data
 if __name__ == "__main__":
-    # Snake game scores from trials
-    scores = [33, 48, 68, 35, 43, 52, 61, 36, 41, 56, 45, 78, 80, 79, 36, 48, 92, 56, 40, 36]
-    
-    # Optional: time data (if available)
-    times = [53, 75, 178, 56.4, 91, 135, 150, 59, 80, 110, 98, 190, 201, 185, 73, 74, 75, 76, 77, 78]
+    scores = [score for _, score, _ in load_trials()]
     
     # Create analyzer instance
-    analyzer = SnakePerformanceAnalyzer(scores, times)
+    analyzer = SnakePerformanceAnalyzer(scores)
     
     # Generate comprehensive report
     analyzer.create_comprehensive_report()
